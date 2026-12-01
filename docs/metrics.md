@@ -66,6 +66,19 @@ A second review sees the same papers (same $q_i$) and redraws all reviewer error
 $\varepsilon_{ij}$ and the chairs' call $\eta_i$ (and the shared noise $u_i$ in the one robustness check
 that has it), because the field experiments used disjoint area chairs and reviewers.
 
+## Inflated papers (Section 8 of the paper)
+
+A share $\pi$ of papers look $\delta$ points better than they are to every reviewer and chair of both reviews
+(`docs/inflated_papers.md`). For a group of $K$ places (the Best Papers or an "or Better" set), with columns
+from `src/peerreview/inflated.py`:
+
+| Metric | Definition | CSV column |
+|---|---|---|
+| Undeserved places won by inflation (the paper's measure) | The share of the group's places held by a paper that would not hold its place without its inflation, with the same reviewers and chairs, and is not deserving (not in $\mathrm{Top}_K(q)$) | `undeserved_won_{group}` |
+| Places won by inflation | The same without the second condition | `won_{group}` |
+| Out of class | The share of the group's places held by papers not deserving them, inflated or not | `out_{group}` |
+| Inflated share | The share of the group's places held by inflated papers, deserving or not; not a measure of harm | `share_{group}` |
+
 ## Sizes reported
 
 $K \in \{1, 5, 10, 30, 100\}$ and each venue-year's Oral or Better count; $p \in \{0.3, 0.5, 1, 5, 20\}$ %;

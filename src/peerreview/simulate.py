@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .tiers import OR_BETTER, bands
-from .model import ReviewModel, award_order, jitter, quality_cdf, sample_quality, sample_scores
+from .model import ReviewModel, award_order, jitter, quality_cdf, sample_inflation, sample_quality, sample_scores
 
 DEFAULT_ALPHAS = (0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40)
 
@@ -136,6 +136,8 @@ def simulate_chunk(
     acc = acc or _Acc()
     rows = np.arange(reps)[:, None]
     q = sample_quality(rng, (reps, N), m)
+    if m.inflated > 0:
+        raise NotImplementedError("simulate_chunk has no inflated papers; use simulate_best_paper or peerreview.inflated")
     s1 = sample_scores(rng, q, m)
     s2 = sample_scores(rng, q, m) if two_committees else None
 
@@ -314,8 +316,10 @@ def simulate_best_paper(
         r = min(chunk, reps - done)
         rows = np.arange(r)
         q = sample_quality(rng, (r, N), m)
-        s = jitter(rng, sample_scores(rng, q, m), m)
-        t = award_order(rng, s, m, n_accepted)
+        infl = sample_inflation(rng, (r, N), m)  # None without inflated papers (no draws)
+        delta = None if infl is None else infl[1]
+        s = jitter(rng, sample_scores(rng, q, m, delta), m)
+        t = award_order(rng, s, m, n_accepted, delta)
         b = np.argmax(q, axis=1)
         srank = (t > t[rows, b][:, None]).sum(1)
         for K in best_K:
@@ -329,8 +333,8 @@ def simulate_best_paper(
         for name, M in (best_papers_cuts or {}).items():
             acc.add(f"best_papers_in_{name}", (rank <= M).mean(1))
         if second_committee:
-            s2 = jitter(rng, sample_scores(rng, q, m), m)
-            t2 = award_order(rng, s2, m, n_accepted)
+            s2 = jitter(rng, sample_scores(rng, q, m, delta), m)
+            t2 = award_order(rng, s2, m, n_accepted, delta)
             rank2 = np.stack([(t2 > t2[rows, W[:, k]][:, None]).sum(1) + 1 for k in range(n_best)], axis=1)
             acc.add("best_papers_rank2", rank2.ravel())
             for name, M in (best_papers_cuts or {}).items():
@@ -388,8 +392,10 @@ def disagreement(
     while done < reps:
         r = min(chunk, reps - done)
         q = sample_quality(rng, (r, N), m)
-        s1 = sample_scores(rng, q, m)
-        s2 = sample_scores(rng, q, m)
+        infl = sample_inflation(rng, (r, N), m)  # None without inflated papers (no draws)
+        delta = None if infl is None else infl[1]
+        s1 = sample_scores(rng, q, m, delta)
+        s2 = sample_scores(rng, q, m, delta)
         c12.append(_rowcorr(s1, s2))
         s1, s2 = jitter(rng, s1, m), jitter(rng, s2, m)
         T = _thresholds(np.concatenate([s1, s2, q]), [A])[A]

@@ -63,6 +63,8 @@ def replay_tiers(
     while done < reps:
         r = min(chunk, reps - done)
         q = sample_quality(rng, (r, N), m)
+        if m.inflated > 0:
+            raise NotImplementedError("the validation replay has no inflated papers")
         s1 = jitter(rng, sample_scores(rng, q, m), m)
         s2 = jitter(rng, sample_scores(rng, q, m), m)
         a1 = s1 >= _kth_largest(s1, sizes["acc"])

@@ -185,6 +185,77 @@ def main():
     print(f"sigma_award {a['sigma_award']}  bootstrap 90% {a['bootstrap']['q05']:.2f}-{a['bootstrap']['q95']:.2f}  "
           f"observed {a['observed']}  at_fit {a['at_fit']}  at_zero {a['at_zero']}")
 
+    if os.path.exists(os.path.join(RES, "inflated_phase.csv")):
+        inflated_numbers()
+
+
+def inflated_numbers():
+    """Section 8 and Appendix E: every number the text quotes. The measure is undeserved places won by inflation
+    (undeserved_won_*): the share of a group's places held by a paper that would not hold its place without its
+    inflation and is not among the group's K best by true quality (docs/terminology.md)."""
+    groups = ("best", "oral_or_better", "spot_or_better", "accept_or_better")
+    ph, sc, ln, det, rob = (load(f"inflated_{x}") for x in ("phase", "scaling", "line", "detect", "robust"))
+
+    def cell(d, pi, dl):
+        return d[np.isclose(d.pi, pi) & np.isclose(d.delta, dl)].iloc[0]
+
+    section("sec:inflated / Fig 5: undeserved places won by inflation at NeurIPS 2026 (inflated_phase.csv); "
+            "out of class = every paper outside its group's true top K, inflated or not (the lottery)")
+    for pi, dl in ((0.01, 0.0), (0.01, 1.0), (0.01, 2.0), (0.01, 3.0), (0.05, 2.0), (0.1, 2.0)):
+        x = cell(ph, pi, dl)
+        print(f"pi {pct(pi)} delta {dl:g}: " + "  ".join(f"{g} {pct(x[f'undeserved_won_{g}'])} (out of class {pct(x[f'out_{g}'])})" for g in groups))
+
+    section("sec:inflated / Fig 6: undeserved places won by inflation against submissions N, pi 1% (inflated_scaling.csv)")
+    for dl in (1.0, 2.0, 3.0):
+        g = sc[np.isclose(sc.pi, 0.01) & np.isclose(sc.delta, dl)].sort_values("N")
+        print(f"delta {dl:g}: " + "  ".join(f"{int(r.N)}: " + " ".join(f"{k} {pct(getattr(r, 'undeserved_won_' + k))}" for k in groups) for r in g.itertuples()))
+
+    section("sec:inflated / Fig 10a: a second review of the first review's Best Papers, pi 1%, NeurIPS 2026 (inflated_line.csv)")
+    for r in ln.sort_values("delta").itertuples():
+        if r.delta in (0.0, 2.0, 3.0):
+            print(f"delta {r.delta:g}: rejected inflated {pct(1 - r.accepted2_infl)} honest {pct(1 - r.accepted2_honest)}  "
+                  f"Oral or Better again inflated {pct(r.in2_oral_or_better_infl)} honest {pct(r.in2_oral_or_better_honest)}  "
+                  f"Best Papers again {pct(r.again_all, 2)}  undeserved Best Paper places {pct(cell(ph, 0.01, r.delta).undeserved_won_best)} (inflated_phase.csv)")
+
+    section("sec:inflated / Fig 10b,c: catching inflated papers, pi 1% delta 2, NeurIPS 2026 (inflated_detect.csv)")
+    rr = det[det.kind == "reviews"]
+    for dd, g in rr.groupby("detect"):
+        print(f"each reviewer catches it with probability {dd:g}: " + "  ".join(f"R {int(r.R)} {pct(r.undeserved_won_best)}" for r in g.sort_values("R").itertuples()))
+    for r in det[det.kind == "chairs"].sort_values("chair_detect").itertuples():
+        print(f"the chairs catch it with probability {r.chair_detect:g}, R 4: {pct(r.undeserved_won_best)}")
+
+    section("App inflated / Fig 10d: each variant at NeurIPS 2026, pi 1% (inflated_robust.csv; main model from inflated_phase.csv)")
+    rows = [("main", cell(ph, 0.01, 2.0), cell(ph, 0.01, 3.0))]
+    rows += [(v, cell(g, 0.01, 2.0), cell(g, 0.01, 3.0)) for v, g in rob.groupby("variant")]
+    for v, x2, x3 in rows:
+        print(f"{v:12s} delta 2: Best Paper places {pct(x2.undeserved_won_best)}, acceptances {pct(x2.undeserved_won_accept_or_better, 2)}, "
+              f"ratio {x2.undeserved_won_best / x2.undeserved_won_accept_or_better:.1f}; delta 3: Best Paper places {pct(x3.undeserved_won_best)}")
+
+    section("App inflated (calibration): inflation's effect on two reviews' disagreement at the main model's noise "
+            "(inflated_calibration.csv) and the refitted reviewer noise (inflated_sigma.csv)")
+    cal = load("inflated_calibration")
+    cal = cal.assign(gain=cal.dis_none - cal.dis).sort_values("gain")
+    x = cal.iloc[-1]
+    print(f"largest drop in disagreement: {100 * x.gain:.1f} points at pi {pct(x.pi)} delta {x.delta:g}")
+    sg = load("inflated_sigma")
+    for lab, m in (("pi <= 2%", sg.pi <= 0.02), ("pi 5%", np.isclose(sg.pi, 0.05)), ("pi 10%", np.isclose(sg.pi, 0.1)), ("Fig 5's grid", sg.pi > 0)):
+        print(f"refitted sigma_eps, {lab}: {sg[m].sigma_eps.min():.2f} to {sg[m].sigma_eps.max():.2f} (main {sg.sigma_eps_main.iloc[0]:.2f})")
+    print(f"all converged: {bool(sg.converged.astype(str).str.lower().eq('true').all())}")
+
+    section("App inflated (text): one paper's chance of being among the Best Papers by true quality, pi 1% delta 2 "
+            "(inflated_payoff.csv; log-linear between bin centres, true quality z in SDs above the mean)")
+    pay = load("inflated_payoff")
+
+    def curve(grp):
+        d = pay[np.isclose(pay.delta, 2.0) & (pay.group == grp) & np.isfinite(pay.z_lo) & np.isfinite(pay.z_hi) & (pay.best > 0)]
+        return ((d.z_lo + d.z_hi) / 2).values, np.log((d.best / d.n).values)
+
+    zh, lh = curve("honest")
+    zi, li = curve("infl")
+    p_h, p_i = np.exp(np.interp(2.0, zh, lh)), np.exp(np.interp(2.0, zi, li))
+    print(f"at z = 2: honest {pct(p_h, 2)}, inflated {pct(p_i, 1)}, {p_i / p_h:.0f} times; "
+          f"an honest paper has the inflated one's chance at z = {np.interp(np.log(p_i), lh, zh):.1f}")
+
 
 if __name__ == "__main__":
     main()

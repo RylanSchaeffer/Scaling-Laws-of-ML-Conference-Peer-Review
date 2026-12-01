@@ -24,4 +24,5 @@ uv run python scripts/run_chair_calls.py --reps 20000 --workers "$W"
 uv run python scripts/run_scale_impact.py --workers "$W"
 uv run python scripts/build_venues_used.py
 uv run python scripts/run_history.py --workers "$W"
+uv run python scripts/run_inflated.py calibration sigma phase scaling line detect robust --workers "$W"
 uv run python scripts/verify_analytic.py

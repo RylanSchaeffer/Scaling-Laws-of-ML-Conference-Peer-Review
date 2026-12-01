@@ -1322,6 +1322,58 @@ agree with the results above.
 9. **First-order laws in range.** The first-order laws for precision and for $P_{\rm best}$ are worse than the leading
    law at $N\le10^6$ for $\rho\ge0.75$ and can be negative there (§4.4, §7).
 
+## 15. Inflated papers (Section 8 of the paper)
+
+**Model.** Each paper is inflated independently with probability $\pi$. Every reviewer and chair of both
+reviews sees $q_i+\delta$ in place of the true quality $q_i$ (`model.sample_inflation`, `inflation_dist =
+"const"`). The observed mean and spread are held at $\mu_q$ and $\sigma_q$ (`inflation_hold = "observed"`).
+The true quality is therefore $N(\mu_q-\pi\delta,\ \sigma_{\rm true}^2)$, with
+$$\sigma_{\rm true}^2=\sigma_q^2-\operatorname{Var}(f\delta)=\sigma_q^2-\pi(1-\pi)\delta^2 .$$
+For half-normal inflation with mean $\delta$, $\operatorname{Var}(f\delta)=\pi\delta^2\pi_0/2-(\pi\delta)^2$,
+where $\pi_0=3.14159\ldots$ No $\sigma_{\rm true}$ exists once $\pi(1-\pi)\delta^2\ge\sigma_q^2$, and every grid of
+`scripts/run_inflated.py` stays clear of that corner.
+
+**The share of a top set.** Take continuous scores. A paper's ordering value $x$ (its mean score, plus the
+chairs' call for an award set) is $N(0,\sigma^2)$ for an honest paper and $N(\delta,\sigma^2)$ for an
+inflated one, up to a common shift. Here $\sigma^2=\sigma_{\rm true}^2+\sigma_\varepsilon^2/R\
+(+\sigma_\eta^2)$.
+
+Paper $i$ is inflated and in the top $K$ when it is inflated, has value $x$, and at most $K-1$ of the other
+$N-1$ papers exceed $x$. Each of those exceeds $x$ independently with probability
+$$G(x)=(1-\pi)\bar\Phi(x/\sigma)+\pi\bar\Phi((x-\delta)/\sigma).$$
+Summing over $i$ and dividing by $K$:
+$$\mathrm{share}_K(N)=\frac{N\pi}{K}\int f_I(x)\,P\big(\mathrm{Bin}(N-1,G(x))\le K-1\big)\,dx,$$
+where $f_I$ is the $N(\delta,\sigma^2)$ density (`analytic.inflated_share_top`). This ignores truncation of
+the award ordering to the accepted set. That is exact for any set the accepted set contains with
+certainty, which every award set does at these sizes.
+
+**A fixed proportion does not move with $N$.** For $K=pN$ the threshold tends to the mixture quantile $t_p$,
+where $G(t_p)=p$, and the share tends to $\pi\bar\Phi((t_p-\delta)/\sigma)/p$. That limit does not depend on
+$N$, so the inflated share of Accepted or Better is the same at every size.
+
+**A constant number is taken over.** For constant $K$ the threshold $t_N$ grows like $\sigma\sqrt{2\ln N}$.
+At value $x$, a paper is inflated with posterior odds
+$$\frac{\pi\,\phi((x-\delta)/\sigma)}{(1-\pi)\,\phi(x/\sigma)}=\frac{\pi}{1-\pi}\,e^{\delta x/\sigma^2-\delta^2/(2\sigma^2)},$$
+which grows without bound in $x$. So for any $\pi,\delta>0$ the inflated share of the Best Papers tends to 1.
+The odds equal 1 at
+$$t^*=\frac{\sigma^2}{\delta}\ln\frac{1-\pi}{\pi}+\frac{\delta}{2}$$
+(`analytic.inflated_half_value`). The top $K$ are about half inflated once their threshold reaches $t^*$,
+near $N_{1/2}=K/G(t^*)$ (`analytic.inflated_half_N`). Rarer or smaller inflation pushes $t^*$, and so
+$N_{1/2}$, out exponentially, but never to infinity.
+
+**A bounded scale slows the takeover.** On the integer 1-to-10 form a review cannot exceed 10. An inflated
+paper's reviews pile up there with the best honest papers' reviews, and the chairs' call decides among them.
+At $\pi=1\%$ and $\delta=3$, inflated papers are 47% of NeurIPS 2026's Best Papers on the main form
+(`results/inflated_phase.csv`) and 78% with continuous scores (`results/inflated_robust.csv`). In the paper's
+measure, undeserved places won by inflation, these are 46% and 77% of the Best Paper places. Acceptance is
+untouched by the cap: at $\pi=1\%$ and $\delta=1$, 2 and 3, the simulated inflated share of Accepted or Better
+and the analytic share agree to 0.01 percentage points.
+
+**Checks.**
+- `tests/test_inflated.py`: the analytic share matches a continuous simulation within its error at
+  $N=3{,}000$ for $K=3$, 30 and 750; a fixed proportion's share does not move from $N=10^3$ to $10^5$; and
+  the share at $N_{1/2}$ lies between 0.3 and 0.7.
+
 ---
 
 ## Appendix: where each result lives in `analytic.py`
@@ -1337,6 +1389,7 @@ agree with the results above.
 | 7 | `best_paper_prob(method="exact"/"poisson")`, `best_paper_prob_asymptotic(order=0/1)` (with `beta_KM(K, 1, rho)`, `omega_KM(K, 1, rho)`) |
 | 8 | `winner_rank_cdf`, `winner_rank_quantile`, `winner_rank_median_asymptotic(form="semi"/"power")` |
 | 9 | `overlap_fixed_K`, `rejected_given_top`; `containment_fixed_K(N, 3, M, rho2)` for the tier sets |
+| 15 | `inflated_share_top`, `inflated_half_value`, `inflated_half_N` |
 | tail-accurate helpers | `log_P2`, `P2_tail` |
 
 Every finite-$N$ function accepts a scalar or an array of $N$, and works for $N$ up to $10^{300}$ and $K/N$

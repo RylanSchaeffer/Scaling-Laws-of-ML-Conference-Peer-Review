@@ -120,3 +120,22 @@ first review's set, the same four; y axis "Probability of this tier or better");
 Fig 3a "Spotlight or Better" (the NeurIPS 2021 Orals and Spotlights; the experiment had no Best Papers tier);
 Fig 3c "Accepted or Better, Top 30, Top 3"; Fig 4 "Best Papers, Oral or Better, Spotlight or Better, Accepted or Better"; Fig 2c,d (schematic) boxes "Best Papers, Oral or Better, Spotlight or Better, Accepted or Better", one inside the next;
 Fig 5 "Best Papers again, Accepted, Rejected"; Fig 6 "Best Papers again, Oral or Better, Rejected".
+
+## Inflated papers (Rylan, 2026-11-30)
+
+An **inflated paper** is one whose reviewers and chairs see quality $q_i+\delta$ in place of its true quality
+$q_i$, for example because of a mistuned or missing baseline, a broken experiment or test-set leakage. $\delta$
+is its **inflation**, and $\pi$ is the **share of submissions inflated**. The name describes the mechanism,
+looking better than it is, and says nothing about intent: never write "fraudulent", "dishonest" or
+"cheating". The rest are **honest** papers. Code: `ReviewModel.inflated` ($\pi$), `ReviewModel.inflation`
+($\delta$), `peerreview.inflated`. Result columns `share_{x}` give the inflated share of a tier or an
+"or Better" set $x$ (the same keys as `tiers.py`).
+
+**Undeserved places won by inflation** (Rylan, 2026-11-30) is the measure of Section 8: the share of a group's
+places (the Best Papers, Oral or Better, Spotlight or Better, Accepted or Better) held by a paper that (i) would not
+hold its place without its inflation, with the same reviewers and chairs (the conference rescored from the same random
+draws with every inflation removed), and (ii) is not among the group's K best by true quality, for a group of K places.
+Code: `undeserved_won_{group}` in `results/inflated_*.csv` (`peerreview.inflated.two_worlds`); `won_{group}` drops
+condition (ii). Say "undeserved places won by inflation", "X% of the Best Paper places", "X% of the places in Oral or
+Better", "X% of the acceptances". Do not call it "the share that is inflated" (`share_{group}`) or "inflated and
+undeserving": those count inflated papers that would have won their place anyway.

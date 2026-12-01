@@ -674,8 +674,237 @@ def fig_scales():
     P.save(fig, os.path.join(FIG, "fig6_scales"))
 
 
+# ---------------------------------------------------------------------------
+# Inflated papers (Section 8): a share pi of submissions look delta points better than they are. The measure is
+# undeserved places won by inflation: the share of a group's places held by a paper that would not hold its place
+# without its inflation (same reviewers and chairs) and is not among the group's K best by true quality: column
+# undeserved_won_{group} of results/inflated_*.csv.
+# ---------------------------------------------------------------------------
+
+SET_STYLE = (("best", P.INK, "Best Papers"), ("oral_or_better", P.BLUE[450], "Oral or Better"),
+             ("spot_or_better", P.BLUE[250], "Spotlight or Better"), ("accept_or_better", P.MUTED, "Accepted or Better"))
+GRID_PI = (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1)  # columns of the phase diagrams: up to 1 submission in 10 inflated
+GRID_DELTA = (3.0, 2.5, 2.0, 1.5, 1.0, 0.5)  # rows, largest on top: up to 3 points, a true 6 that reads as a 9
+SHARE_CMAP = plt.matplotlib.colors.LinearSegmentedColormap.from_list("share", [P.SURFACE, P.BLUE[250], P.BLUE[700]])
+CENTRAL = (0.01, 2.0)  # the scenario the text quotes
+PANEL_H = 1.6  # inches as printed per row of the 2x2 figure
+MEASURE = "undeserved_won"
+MEASURE_LABEL = "Undeserved places won by inflation"
+
+
+def cell(d: pd.DataFrame, pi: float, delta: float, col: str) -> float:
+    x = d[np.isclose(d.pi, pi) & np.isclose(d.delta, delta)]
+    return float(x[col].iloc[0]) if len(x) else np.nan
+
+
+def pct_label(v: float) -> str:
+    return "--" if not np.isfinite(v) else f"{100 * v:.0f}\\%" if v >= 0.095 else f"{100 * v:.1f}\\%"
+
+
+def phase_panel(ax, d: pd.DataFrame, col: str, title: str, xlabel=True, ylabel=True) -> None:
+    """A pi-delta phase diagram: one cell per share of submissions inflated (columns) and inflation (rows), its value
+    printed and shaded from white (0%) to dark blue (100%), the same scale in every panel. A dash: no model holds the
+    data there (the inflation alone would exceed the observed spread of quality)."""
+    cmap = SHARE_CMAP
+    for i, dl in enumerate(GRID_DELTA):
+        for j, pi in enumerate(GRID_PI):
+            v = cell(d, pi, dl, col)
+            ax.add_patch(plt.Rectangle((j, i), 1, 1, facecolor=cmap(v) if np.isfinite(v) else P.SURFACE, edgecolor=P.SURFACE, lw=1.2 * P.S))
+            ax.text(j + 0.5, i + 0.52, pct_label(v), ha="center", va="center", fontsize=P.LEGEND_PT * 0.78,
+                    color=P.SURFACE if np.isfinite(v) and v > 0.45 else P.INK)
+    ax.set_xlim(0, len(GRID_PI))
+    ax.set_ylim(len(GRID_DELTA), 0)
+    ax.set_xticks(np.arange(len(GRID_PI)) + 0.5)
+    ax.set_xticklabels([f"{100 * p:g}\\%" for p in GRID_PI], fontsize=P.LEGEND_PT)
+    ax.set_yticks(np.arange(len(GRID_DELTA)) + 0.5)
+    ax.set_yticklabels([f"{dl:g}" for dl in GRID_DELTA], fontsize=P.LEGEND_PT)
+    ax.tick_params(length=2.5 * P.S, width=0.8 * P.S, color=P.INK2, pad=1.0 * P.S)
+    ax.grid(False)
+    for name, sp in ax.spines.items():  # axis lines set the tick labels apart from the values in the cells
+        sp.set_visible(name in ("left", "bottom"))
+        sp.set_color(P.INK2)
+        sp.set_linewidth(0.9 * P.S)
+    if xlabel:
+        ax.set_xlabel("Share of submissions inflated, $\\pi$")
+    if ylabel:
+        ax.set_ylabel("Inflation $\\delta$ (points)")
+    ax.set_title(title, loc="left")
+
+
+def fig_inflated():
+    """Section 8: four pi-delta phase diagrams at NeurIPS 2026 (results/inflated_phase.csv), one per group (the Best
+    Papers, Oral or Better, Spotlight or Better and Accepted or Better): the undeserved places won by inflation, as a
+    share of the group's places, printed in each cell on one shared colour bar."""
+    ph = load("inflated_phase")
+    fig, axes = plt.subplots(2, 2, figsize=(P.CANVAS_W, (2 * PANEL_H + 0.85) * P.S), gridspec_kw=dict(wspace=0.2, hspace=0.42))
+    for k, (ax, (key, _c, label)) in enumerate(zip(axes.ravel(), SET_STYLE)):
+        phase_panel(ax, ph, f"{MEASURE}_{key}", label, xlabel=k >= 2, ylabel=k % 2 == 0)
+    for i, a in enumerate(axes.ravel()):
+        P.panel_label(a, "abcd"[i])
+    sm = plt.matplotlib.cm.ScalarMappable(cmap=SHARE_CMAP, norm=plt.matplotlib.colors.Normalize(0, 1))
+    cb = fig.colorbar(sm, ax=axes.ravel().tolist(), fraction=0.035, pad=0.03, aspect=30, ticks=[0, 0.25, 0.5, 0.75, 1])
+    cb.ax.set_yticklabels(["0\\%", "25\\%", "50\\%", "75\\%", "100\\%"], fontsize=P.LEGEND_PT)
+    cb.outline.set_visible(False)
+    cb.set_label(MEASURE_LABEL + " (\\% of places)", fontsize=P.LEGEND_PT)
+    P.save(fig, os.path.join(FIG, "fig8_inflated"))
+
+
+def second_review_bars(ax, r) -> None:
+    """Stacked bars, as in Fig 1c: the tier a second review gives the first review's honest and inflated Best Papers."""
+    rows = (("Inflated", "infl"), ("Honest", "honest"))
+    for y, (label, g) in enumerate(rows):
+        cum = [r[f"in2_{c}_{g}"] for c in ("best", "oral_or_better", "spot_or_better", "accept_or_better")] + [1.0]
+        widths = np.diff([0.0] + cum)
+        left = 0.0
+        for (lab, c), w in zip(TIERS, widths):
+            ax.barh(y, w, left=left, height=0.6, color=c, edgecolor=P.SURFACE, lw=0.8 * P.S)
+            if w >= 0.08:  # narrower segments cannot hold their label at print size
+                ax.text(left + w / 2, y, f"{100 * w:.0f}\\%", ha="center", va="center", fontsize=P.LEGEND_PT,
+                        color=P.INK if c in LIGHT else P.SURFACE)
+            elif lab == "Rejected" and w >= 0.005:  # a thin last segment: its value beside the bar
+                ax.text(1.015, y, f"{100 * w:.0f}\\%", ha="left", va="center", fontsize=P.LEGEND_PT, color=P.ORANGE[600])
+            left += w
+    ax.set_yticks([0, 1])
+    ax.set_yticklabels([f"{lab}\nBest Papers" for lab, _ in rows])
+    ax.tick_params(axis="y", length=0)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(-0.5, 2.55)  # room for the legend above the bars
+    ax.set_xticks([0, 0.5, 1])
+    P.pct_axis(ax, "x")
+    ax.grid(axis="y", visible=False)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=c, label=lab) for lab, c in TIERS]
+    handles = [handles[i] for i in (0, 3, 1, 4, 2)]  # column-major fill reads row-wise in bar order
+    ax.legend(handles=handles, loc="upper left", ncol=3, handlelength=0.8, columnspacing=0.8, borderaxespad=0.1, handletextpad=0.3)
+
+
+def fig_inflated_growth():
+    """Section 8: a seaborn relplot of the undeserved places won by inflation (y: the share of each group's places held
+    by a paper that would not hold its place without its inflation and is not among the group's K best by true
+    quality) against submissions N (x), one column per group, one row per inflation delta, one line per share of
+    submissions inflated pi, coloured on a log scale (results/inflated_scaling.csv: NeurIPS's fitted tier sizes,
+    acceptance at 25%). Dashed line: NeurIPS 2026."""
+    import seaborn as sns
+    sc = load("inflated_scaling")
+    col = MEASURE
+    pis, deltas = GRID_PI, (1.0, 2.0, 3.0)
+    d = sc[sc.pi.round(4).isin([round(p, 4) for p in pis]) & sc.delta.round(2).isin(deltas)]
+    long = d.melt(id_vars=["N", "pi", "delta"], value_vars=[f"{col}_{k}" for k, _, _ in SET_STYLE], var_name="set", value_name="y")
+    long["Group"] = long.set.map({f"{col}_{k}": lab for k, _, lab in SET_STYLE})
+    long["pi_label"] = long.pi.map(lambda p: f"{100 * p:g}\\%")
+    long["row"] = long.delta.map(lambda dl: f"Inflated by {dl:g} point{'' if dl == 1 else 's'}")
+    row_order = [f"Inflated by {dl:g} point{'' if dl == 1 else 's'}" for dl in deltas]
+    norm = plt.matplotlib.colors.LogNorm(min(pis), max(pis))
+    plasma = plt.matplotlib.colormaps["plasma_r"]  # light orange (few inflated) to deep purple (many): seven steps apart
+    palette = {f"{100 * p:g}\\%": plasma(0.12 + 0.8 * norm(p)) for p in pis}
+    # Layout in inches as printed (times S as drawn): the panels' place is set explicitly, since seaborn's own
+    # tight layout is lost when P.save fits the width.
+    W, H = P.TEXTWIDTH_IN, 4.1
+    left, right, bottom, top = 0.56, 0.98, 0.31, 0.22  # y label and ticks; row titles and legend; x ticks and label; titles
+    wgap, hgap = 0.14, 0.2
+    g = sns.relplot(data=long, kind="line", x="N", y="y", col="Group", row="row", hue="pi_label",
+                    hue_order=list(palette), palette=palette, col_order=[lab for _, _, lab in SET_STYLE],
+                    row_order=row_order, marker="o", markersize=2.2 * P.S, markeredgewidth=0, lw=1.3 * P.S,
+                    height=2.0, aspect=1.0, facet_kws=dict(margin_titles=False, sharey=True))
+    fig = g.figure
+    fig.set_size_inches(W * P.S, H * P.S)
+    pw, ph = (W - left - right - 3 * wgap) / 4, (H - bottom - top - 2 * hgap) / 3
+    fig.subplots_adjust(left=left / W, right=(W - right) / W, bottom=bottom / H, top=(H - top) / H,
+                        wspace=wgap / pw, hspace=hgap / ph)
+    for i, row_name in enumerate(row_order):
+        for j, col_name in enumerate(lab for _, _, lab in SET_STYLE):
+            ax = g.axes[i, j]
+            ax.set_title(col_name if i == 0 else "", fontsize=P.LEGEND_PT)
+            ax.axvline(NEURIPS[2026], color=P.MUTED, ls=(0, (3, 2)), lw=0.9 * P.S, zorder=0)
+            P.n_axis(ax, label="")
+            ax.set_ylim(0, 1)
+            ax.set_yticks([0, 0.25, 0.5, 0.75, 1])
+            P.pct_axis(ax)
+            ax.tick_params(labelsize=P.LEGEND_PT)
+            ax.set_ylabel("")
+        g.axes[i, -1].text(1.1, 0.5, row_name, transform=g.axes[i, -1].transAxes, rotation=270, ha="left", va="center",
+                           fontsize=P.LEGEND_PT, color=P.INK)
+    fig.supxlabel("Submissions $N$", fontsize=P.FONT_PT, y=0.0, va="bottom")
+    fig.supylabel(MEASURE_LABEL + "\n(\\% of the group's places)", fontsize=P.FONT_PT, x=0.0, ha="left")
+    sns.move_legend(g, "center left", title="Share of\nsubmissions\ninflated", frameon=False, fontsize=P.LEGEND_PT,
+                    title_fontsize=P.LEGEND_PT, bbox_to_anchor=((W - right + 0.32) / W, (bottom + (H - bottom - top) / 2) / H))
+    P.save(g.figure, os.path.join(FIG, "fig9_inflated_growth"))
+
+
+def hbars(ax, labels, vals, colors, xmax) -> None:
+    y = np.arange(len(labels))[::-1]
+    ax.barh(y, vals, height=0.62, color=colors)
+    for yi, v in zip(y, vals):
+        ax.text(v + 0.01, yi, pct_label(v), va="center", ha="left", fontsize=P.LEGEND_PT, color=P.INK)
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels, fontsize=P.LEGEND_PT)
+    ax.tick_params(axis="y", length=0)
+    ax.set_xlim(0, xmax)
+    P.pct_axis(ax, "x")
+    ax.grid(axis="y", visible=False)
+
+
+def fig_inflated_levers():
+    """Appendix to Section 8, at NeurIPS 2026 with 1% of submissions inflated by 2 points. (a) The tier a second review
+    gives the first review's inflated and honest Best Papers (results/inflated_line.csv). (b-d) Undeserved places won
+    by inflation, as a share of the Best Paper places: (b) against reviews per paper, when each reviewer catches an
+    inflated paper with probability d (results/inflated_detect.csv); (c) at four reviews, when each reviewer, or the
+    chairs, catch it; (d) under each variant of the model (results/inflated_robust.csv)."""
+    det, rob, ph, ln = load("inflated_detect"), load("inflated_robust"), load("inflated_phase"), load("inflated_line")
+    pi, dl = CENTRAL
+    col_m = f"{MEASURE}_best"
+    fig, axs = plt.subplots(2, 2, figsize=(P.CANVAS_W, (2 * ROW_H + 0.9) * P.S), gridspec_kw=dict(wspace=0.75, hspace=0.62))
+    ax = axs[0, 0]
+    second_review_bars(ax, ln[np.isclose(ln.delta, dl)].iloc[0])
+    ax.set_xlabel("Probability")
+    ax.set_title("A second review", loc="left")
+    axes = [axs[0, 1], axs[1, 0], axs[1, 1]]
+
+    ax = axes[0]
+    rr = det[det.kind == "reviews"]
+    for dd, col, lab in ((0.0, P.INK, "No reviewer catches it"), (0.25, P.BLUE[450], "Each catches 1 in 4"), (0.5, P.BLUE[250], "Each catches 1 in 2")):
+        d = rr[np.isclose(rr.detect, dd)].sort_values("R")
+        ax.plot(d.R, d[col_m], color=col, lw=1.6 * P.S, marker="o", ms=2.6 * P.S, mec=P.SURFACE, mew=0.6 * P.S, label=lab)
+    ax.legend(loc="upper left", frameon=False, handlelength=1.0, borderaxespad=0.2, fontsize=P.LEGEND_PT)
+    ax.set_xscale("log")
+    ax.set_xlim(1.8, 17.5)
+    ax.set_xticks([2, 4, 8, 16])
+    ax.set_xticklabels(["2", "4", "8", "16"])
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.set_ylim(0, 0.6)
+    ax.set_yticks([0, 0.2, 0.4, 0.6])
+    P.pct_axis(ax)
+    ax.set_xlabel("Reviews per paper")
+    ax.set_ylabel("Undeserved places\nwon by inflation")
+    ax.set_title("More reviewers", loc="left")
+
+    ax = axes[1]
+    # the reviewer rows are panel (b)'s points at 4 reviews, so the figure and the text quote one estimate each
+    rv, ch = rr[rr.R == 4], det[det.kind == "chairs"]
+    rows = [("No one catches it", cell(ph, pi, dl, col_m), P.INK)]
+    rows += [(f"Each reviewer, 1 in {round(1 / d):d}", cell(rv[np.isclose(rv.detect, d)], pi, dl, col_m), P.BLUE[450]) for d in (0.1, 0.25, 0.5)]
+    rows += [(f"The chairs, 1 in {round(1 / d):d}", cell(ch[np.isclose(ch.chair_detect, d)], pi, dl, col_m), P.ORANGE[450]) for d in (0.25, 0.5)]
+    hbars(ax, [r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows], 0.3)
+    ax.set_xticks([0, 0.1, 0.2, 0.3])
+    ax.set_xlabel("Undeserved places\nwon by inflation")
+    ax.set_title("Who catches it", loc="left")
+
+    ax = axes[2]
+    rows = [("Main model", cell(ph, pi, dl, col_m))]
+    for v, lab in (("pessimistic", "Pessimistic level"), ("optimistic", "Optimistic level"), ("halfnormal", "Half-normal inflation"),
+                   ("true_spread", "True spread held"), ("continuous", "Continuous scores")):
+        rows.append((lab, cell(rob[rob.variant == v], pi, dl, col_m)))
+    hbars(ax, [r[0] for r in rows], [r[1] for r in rows], [P.INK] + [P.MUTED] * (len(rows) - 1), 0.56)
+    ax.set_xticks([0, 0.25, 0.5])
+    ax.set_xlabel("Undeserved places\nwon by inflation")
+    ax.set_title("Each variant", loc="left")
+    for i, a in enumerate(axs.ravel()):
+        P.panel_label(a, "abcd"[i])
+    P.save(fig, os.path.join(FIG, "fig10_inflated_levers"))
+
+
 FIGURES = dict(headline=fig_headline, scaling=fig_scaling, validation=fig_validation, mechanism=fig_mechanism,
-               robustness=fig_robustness, scales=fig_scales)
+               robustness=fig_robustness, scales=fig_scales, inflated=fig_inflated, inflated_growth=fig_inflated_growth,
+               inflated_levers=fig_inflated_levers)
 
 
 def main() -> None:

@@ -16,7 +16,7 @@ from __future__ import annotations
 import functools
 
 import numpy as np
-from scipy import optimize, special
+from scipy import optimize, special, stats
 
 # ---------------------------------------------------------------------------
 # §6.1 Reliability
@@ -985,3 +985,42 @@ def winner_rank_median_asymptotic(N, rho, form="semi"):
     else:
         raise ValueError("form must be 'semi' or 'power'")
     return float(out) if out.ndim == 0 else out
+
+
+# ---------------------------------------------------------------------------
+# Inflated papers (docs/derivations.md, "Inflated papers"; Section 8 of the paper)
+# ---------------------------------------------------------------------------
+
+
+def inflated_share_top(N, K, pi, delta, sigma, n: int = 6000) -> float:
+    """Expected share of inflated papers among the top K of N papers by an ordering value that is N(0, sigma^2)
+    for an honest paper and N(delta, sigma^2) for an inflated one, each paper inflated with probability pi:
+
+        (N pi / K) * int f_I(x) P(Bin(N - 1, G(x)) <= K - 1) dx,
+        G(x) = (1 - pi) Phibar(x / sigma) + pi Phibar((x - delta) / sigma),  f_I the inflated density.
+
+    Continuous scores, no ceiling. For the award sets sigma includes the chairs' call; truncation to the accepted
+    set is ignored, which is exact for any set the accepted set contains with certainty.
+    """
+    N, K = int(N), int(K)
+    if pi <= 0:
+        return 0.0
+    x = np.linspace(-6.0 * sigma, delta + 10.0 * sigma, n)
+    G = (1 - pi) * special.ndtr(-x / sigma) + pi * special.ndtr(-(x - delta) / sigma)
+    fI = np.exp(-0.5 * ((x - delta) / sigma) ** 2) / (sigma * np.sqrt(2 * np.pi))
+    return float(N * pi / K * np.trapezoid(fI * stats.binom.cdf(K - 1, N - 1, G), x))
+
+
+def inflated_half_value(pi, delta, sigma) -> float:
+    """Ordering value t* at which a paper is as likely to be inflated as honest (equal densities):
+    pi phi((t - delta) / sigma) = (1 - pi) phi(t / sigma), so t* = sigma^2 ln((1 - pi) / pi) / delta + delta / 2.
+    The top K are mostly inflated once their threshold passes t*; the threshold grows like sigma sqrt(2 ln N),
+    so for any pi, delta > 0 the inflated share of a constant number of papers tends to 1 as N grows."""
+    return sigma**2 * np.log((1 - pi) / pi) / delta + delta / 2.0
+
+
+def inflated_half_N(K, pi, delta, sigma) -> float:
+    """Submissions N at which the K-th best ordering value reaches t* (inflated_half_value): N G(t*) = K."""
+    t = inflated_half_value(pi, delta, sigma)
+    G = (1 - pi) * special.ndtr(-t / sigma) + pi * special.ndtr(-(t - delta) / sigma)
+    return float(K / G)

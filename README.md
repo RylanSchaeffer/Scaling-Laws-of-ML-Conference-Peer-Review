@@ -53,7 +53,7 @@ uv run pytest -q
 
 | Path | Contents |
 |---|---|
-| `src/peerreview/` | the model of the review process (`model.py`), whole-conference Monte Carlo (`simulate.py`), closed forms (`analytic.py`), calibration to the NeurIPS experiments (`calibrate.py`, `levels.py`), tier definitions and tier sizes (`tiers.py`), and the out-of-sample tests (`validation.py`, `iclr.py`) |
+| `src/peerreview/` | the model of the review process (`model.py`), whole-conference Monte Carlo (`simulate.py`), closed forms (`analytic.py`), calibration to the NeurIPS experiments (`calibrate.py`, `levels.py`), tier definitions and tier sizes (`tiers.py`), the out-of-sample tests (`validation.py`, `iclr.py`), and inflated papers (`inflated.py`) |
 | `scripts/` | one script per result family; `run_all.sh` runs them in order |
 | `results/` | one CSV row per configuration, with its parameters, metrics, replicates, seed and wall time |
 | `figures/` | every figure, from `scripts/make_figures.py` |

@@ -10,9 +10,9 @@ spread are skipped. Parts, each written to results/inflated_{part}.csv:
   sigma        the reviewer noise refitted for every (pi, delta) of the grid so that two reviews again disagree
                on 51% of accepted papers (results/inflated_sigma.csv), as every variant of the paper is refitted;
                the phase, scaling, line and detect parts use it, the robust part does not
-  phase        Fig. 5's pi x delta grid at NeurIPS 2026 (its submissions, acceptance rate, Oral and Spotlight
+  phase        the phase diagrams' pi x delta grid at NeurIPS 2026 (its submissions, acceptance rate, Oral and Spotlight
                counts), with a second review, and pi = 1% without inflation
-  scaling      Fig. 6: Fig. 5's pi at delta = 1, 2 and 3, at N = 1K, 3.2K, 10K, 32K and 100K with the fitted tier sizes
+  scaling      the growth relplot: the phase diagrams' pi at delta = 1, 2 and 3, at N = 1K, 3.2K, 10K, 32K and 100K with the fitted tier sizes
   line         pi = 1% at delta = 0, 2 and 3 at NeurIPS 2026 with many replays: the second review, split into inflated
                and honest Best Papers, and each author's chances by true quality (results/inflated_payoff.csv)
   detect       at the central scenario (pi = 1%, delta = 2) at NeurIPS 2026: reviewer detection d x reviews per
@@ -40,9 +40,9 @@ from peerreview.simulate import disagreement, stable_seed
 from peerreview.tiers import cuts, fitted_count
 
 RES = os.path.join(ROOT, "results")
-PIS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1]  # Fig. 5's columns: up to 1 submission in 10 inflated
-DELTAS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0]  # Fig. 5's rows: up to 3 points, a true 6 that reads as a 9
-GROWTH_DELTAS = [1.0, 2.0, 3.0]  # Fig. 6's rows
+PIS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1]  # the phase diagrams' columns (fig:inflated): up to 1 submission in 10 inflated
+DELTAS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0]  # their rows: up to 3 points, a true 6 that reads as a 9
+GROWTH_DELTAS = [1.0, 2.0, 3.0]  # the growth relplot's rows (fig:inflated_growth)
 LINE_DELTAS = [0.0, 2.0, 3.0]  # the second review: no inflation, the quoted scenario, and 6 -> 9
 SCALING_N = [1000, 3162, 10000, 31623, 100000]  # every other point of run_best_paper.N_GRID
 CENTRAL = (0.01, 2.0)  # the scenario the text quotes

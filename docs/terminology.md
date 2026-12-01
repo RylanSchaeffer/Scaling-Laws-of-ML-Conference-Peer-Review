@@ -124,7 +124,7 @@ Fig 5 "Best Papers again, Accepted, Rejected"; Fig 6 "Best Papers again, Oral or
 ## Inflated papers (Rylan, 2026-11-30)
 
 An **inflated paper** is one whose reviewers and chairs see quality $q_i+\delta$ in place of its true quality
-$q_i$, for example because of a mistuned or missing baseline, a broken experiment or test-set leakage. $\delta$
+$q_i$, for example because of a mistuned or missing baseline, test-set leakage or an exaggerated result. $\delta$
 is its **inflation**, and $\pi$ is the **share of submissions inflated**. The name describes the mechanism,
 looking better than it is, and says nothing about intent: never write "fraudulent", "dishonest" or
 "cheating". The rest are **honest** papers. Code: `ReviewModel.inflated` ($\pi$), `ReviewModel.inflation`

@@ -199,32 +199,32 @@ def inflated_numbers():
     def cell(d, pi, dl):
         return d[np.isclose(d.pi, pi) & np.isclose(d.delta, dl)].iloc[0]
 
-    section("sec:inflated / Fig 5: undeserved places won by inflation at NeurIPS 2026 (inflated_phase.csv); "
+    section("sec:inflated / fig:inflated (App E, exact values): undeserved places won by inflation at NeurIPS 2026 (inflated_phase.csv); "
             "out of class = every paper outside its group's true top K, inflated or not (the lottery)")
     for pi, dl in ((0.01, 0.0), (0.01, 1.0), (0.01, 2.0), (0.01, 3.0), (0.05, 2.0), (0.1, 2.0)):
         x = cell(ph, pi, dl)
         print(f"pi {pct(pi)} delta {dl:g}: " + "  ".join(f"{g} {pct(x[f'undeserved_won_{g}'])} (out of class {pct(x[f'out_{g}'])})" for g in groups))
 
-    section("sec:inflated / Fig 6: undeserved places won by inflation against submissions N, pi 1% (inflated_scaling.csv)")
+    section("sec:inflated / fig:inflated_growth: undeserved places won by inflation against submissions N, pi 1% (inflated_scaling.csv)")
     for dl in (1.0, 2.0, 3.0):
         g = sc[np.isclose(sc.pi, 0.01) & np.isclose(sc.delta, dl)].sort_values("N")
         print(f"delta {dl:g}: " + "  ".join(f"{int(r.N)}: " + " ".join(f"{k} {pct(getattr(r, 'undeserved_won_' + k))}" for k in groups) for r in g.itertuples()))
 
-    section("sec:inflated / Fig 10a: a second review of the first review's Best Papers, pi 1%, NeurIPS 2026 (inflated_line.csv)")
+    section("sec:inflated / fig:inflated_levers a: a second review of the first review's Best Papers, pi 1%, NeurIPS 2026 (inflated_line.csv)")
     for r in ln.sort_values("delta").itertuples():
         if r.delta in (0.0, 2.0, 3.0):
             print(f"delta {r.delta:g}: rejected inflated {pct(1 - r.accepted2_infl)} honest {pct(1 - r.accepted2_honest)}  "
                   f"Oral or Better again inflated {pct(r.in2_oral_or_better_infl)} honest {pct(r.in2_oral_or_better_honest)}  "
                   f"Best Papers again {pct(r.again_all, 2)}  undeserved Best Paper places {pct(cell(ph, 0.01, r.delta).undeserved_won_best)} (inflated_phase.csv)")
 
-    section("sec:inflated / Fig 10b,c: catching inflated papers, pi 1% delta 2, NeurIPS 2026 (inflated_detect.csv)")
+    section("sec:inflated / fig:inflated_levers b, c: catching inflated papers, pi 1% delta 2, NeurIPS 2026 (inflated_detect.csv)")
     rr = det[det.kind == "reviews"]
     for dd, g in rr.groupby("detect"):
         print(f"each reviewer catches it with probability {dd:g}: " + "  ".join(f"R {int(r.R)} {pct(r.undeserved_won_best)}" for r in g.sort_values("R").itertuples()))
     for r in det[det.kind == "chairs"].sort_values("chair_detect").itertuples():
         print(f"the chairs catch it with probability {r.chair_detect:g}, R 4: {pct(r.undeserved_won_best)}")
 
-    section("App inflated / Fig 10d: each variant at NeurIPS 2026, pi 1% (inflated_robust.csv; main model from inflated_phase.csv)")
+    section("App inflated / fig:inflated_levers d: each variant at NeurIPS 2026, pi 1% (inflated_robust.csv; main model from inflated_phase.csv)")
     rows = [("main", cell(ph, 0.01, 2.0), cell(ph, 0.01, 3.0))]
     rows += [(v, cell(g, 0.01, 2.0), cell(g, 0.01, 3.0)) for v, g in rob.groupby("variant")]
     for v, x2, x3 in rows:
@@ -238,7 +238,7 @@ def inflated_numbers():
     x = cal.iloc[-1]
     print(f"largest drop in disagreement: {100 * x.gain:.1f} points at pi {pct(x.pi)} delta {x.delta:g}")
     sg = load("inflated_sigma")
-    for lab, m in (("pi <= 2%", sg.pi <= 0.02), ("pi 5%", np.isclose(sg.pi, 0.05)), ("pi 10%", np.isclose(sg.pi, 0.1)), ("Fig 5's grid", sg.pi > 0)):
+    for lab, m in (("pi <= 2%", sg.pi <= 0.02), ("pi 5%", np.isclose(sg.pi, 0.05)), ("pi 10%", np.isclose(sg.pi, 0.1)), ("the whole grid", sg.pi > 0)):
         print(f"refitted sigma_eps, {lab}: {sg[m].sigma_eps.min():.2f} to {sg[m].sigma_eps.max():.2f} (main {sg.sigma_eps_main.iloc[0]:.2f})")
     print(f"all converged: {bool(sg.converged.astype(str).str.lower().eq('true').all())}")
 

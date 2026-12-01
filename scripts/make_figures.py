@@ -732,7 +732,7 @@ def phase_panel(ax, d: pd.DataFrame, col: str, title: str, xlabel=True, ylabel=T
 
 
 def fig_inflated():
-    """Section 8: four pi-delta phase diagrams at NeurIPS 2026 (results/inflated_phase.csv), one per group (the Best
+    """Appendix E, the exact values at NeurIPS 2026: four pi-delta phase diagrams (results/inflated_phase.csv), one per group (the Best
     Papers, Oral or Better, Spotlight or Better and Accepted or Better): the undeserved places won by inflation, as a
     share of the group's places, printed in each cell on one shared colour bar."""
     ph = load("inflated_phase")

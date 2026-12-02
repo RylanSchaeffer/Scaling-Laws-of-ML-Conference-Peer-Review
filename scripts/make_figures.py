@@ -780,9 +780,9 @@ def second_review_bars(ax, r) -> None:
 def fig_inflated_growth():
     """Section 8: a seaborn relplot of the undeserved places won by inflation (y: the share of each group's places held
     by a paper that would not hold its place without its inflation and is not among the group's K best by true
-    quality) against submissions N (x), one column per group, one row per inflation delta, one line per share of
-    submissions inflated pi, coloured on a log scale (results/inflated_scaling.csv: NeurIPS's fitted tier sizes,
-    acceptance at 25%). Dashed line: NeurIPS 2026."""
+    quality) against submissions N (x), both axes logarithmic, one column per group, one row per inflation delta,
+    one line per share of submissions inflated pi, coloured on a log scale (results/inflated_scaling.csv: NeurIPS's
+    fitted tier sizes, acceptance at 25%). Dashed line: NeurIPS 2026."""
     import seaborn as sns
     sc = load("inflated_scaling")
     col = MEASURE
@@ -816,8 +816,9 @@ def fig_inflated_growth():
             ax.set_title(col_name if i == 0 else "", fontsize=P.LEGEND_PT)
             ax.axvline(NEURIPS[2026], color=P.MUTED, ls=(0, (3, 2)), lw=0.9 * P.S, zorder=0)
             P.n_axis(ax, label="")
-            ax.set_ylim(0, 1)
-            ax.set_yticks([0, 0.25, 0.5, 0.75, 1])
+            ax.set_yscale("log")  # the values run from 0.06% (Accepted or Better, 0.1% inflated by 1 point) to 92%
+            ax.set_ylim(5e-4, 1)
+            ax.set_yticks([1e-3, 1e-2, 1e-1, 1])
             P.pct_axis(ax)
             ax.tick_params(labelsize=P.LEGEND_PT)
             ax.set_ylabel("")

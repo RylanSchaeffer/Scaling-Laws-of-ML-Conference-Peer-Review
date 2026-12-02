@@ -41,8 +41,9 @@ Rylan, 2026-11-30:
   or Better). Each cell is shaded, with its value printed, on one shared colour bar at the right. Axis lines
   separate the tick labels from the cells, and there are no scenario boxes. π runs from 0.1% to 10% and δ from
   0.5 to 3 points; 20% and 4 points were judged unrealistic.
-- **Growth relplot:** a seaborn relplot (kind line). x is submissions, y is the measure, columns are the
-  groups, rows are δ = 1, 2, 3, and hue is π on a log scale.
+- **Growth relplot:** a seaborn relplot (kind line). x is submissions, y is the measure, both on log
+  scales (Rylan, 2026-12-01: y from 0.05% to 100%), columns are the groups, rows are δ = 1, 2, 3, and hue is π on a
+  log scale.
 - **Related work:** Latona et al. (2024), "The AI Review Lottery", is cited, with its finding framed as alleged
   because it rests on language-model detectors.
 
